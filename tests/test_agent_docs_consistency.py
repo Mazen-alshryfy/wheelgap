@@ -52,6 +52,20 @@ OPTION_LINE_RE = re.compile(r"^ {2}(-\S.*?)(?: {2,}|$)", re.MULTILINE)
 URL_FRAGMENT_RE = re.compile(r"https?://[^\s)]+#[^\s)]*")
 # A tool argument written as `name: true` or `name: false`.
 TOOL_ARG_RE = re.compile(r"`([a-z_]+): (?:true|false)`")
+# Arguments the agent docs name bare (`check_lockfile` takes `extras`, retry with `path` and without `inputs`). A bare
+# backticked name can't be told from a result field (`ok`, `gap_wheel_index`) by pattern, so these are listed.
+BARE_ARGUMENTS = {
+    "path": ["check_lockfile", "check_dockerfile"],
+    "inputs": ["check_dockerfile"],
+    "context": ["check_dockerfile"],
+    "python": ["check_lockfile", "explain_install_failure"],
+    "targets": ["check_lockfile", "explain_install_failure"],
+    "extras": ["check_lockfile"],
+    "all_extras": ["check_lockfile"],
+    "groups": ["check_lockfile"],
+    "only_groups": ["check_lockfile"],
+    "no_dev": ["check_lockfile"],
+}
 
 
 def agent_doc_text(path: Path) -> str:
@@ -144,6 +158,20 @@ def test_agent_doc_only_names_existing_mcp_arguments(doc_path: Path) -> None:
     stale = find_stale_arguments(agent_doc_text(doc_path), collect_mcp_arguments())
     rel = doc_path.relative_to(ROOT)
     assert stale == [], f"{rel} mentions unknown MCP tool arguments: {stale}"
+
+
+def test_bare_arguments_the_docs_name_exist() -> None:
+    properties = {tool["name"]: set(tool["inputSchema"]["properties"]) for tool in mcp.TOOLS}
+    gone = [
+        f"{tool}.{arg}"
+        for arg, tools in BARE_ARGUMENTS.items()
+        for tool in tools
+        if arg not in properties.get(tool, ())
+    ]
+    assert gone == [], f"agent docs name MCP tool arguments that no longer exist: {gone}"
+    named = " ".join(agent_doc_text(path) for path in AGENT_DOCS)
+    unused = [arg for arg in BARE_ARGUMENTS if f"`{arg}`" not in named]
+    assert unused == [], f"BARE_ARGUMENTS lists arguments no agent doc names any more: {unused}"
 
 
 def test_agent_section_is_found() -> None:
