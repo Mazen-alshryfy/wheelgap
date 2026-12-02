@@ -65,6 +65,7 @@ BARE_ARGUMENTS = {
     "groups": ["check_lockfile"],
     "only_groups": ["check_lockfile"],
     "no_dev": ["check_lockfile"],
+    "offline": ["check_lockfile"],
 }
 
 
